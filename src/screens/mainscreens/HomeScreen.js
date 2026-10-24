@@ -1513,6 +1513,7 @@ import {
     ScrollView,
     Switch,
     ActivityIndicator,
+    AppState,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT } from 'react-native-maps';
@@ -2098,13 +2099,18 @@ const HomeScreen = ({ navigation }) => {
     });
 
     useEffect(() => {
-        socket.connect();
-        socket.on('connect', () => {
+        const registerUser = () => {
             console.log('Socket Connected', socket.id);
             socket.emit('registerUser', userId);
-        });
+        };
+        socket.on('connect', registerUser);
+        if (socket.connected) {
+            registerUser();
+        } else {
+            socket.connect();
+        }
         return () => {
-            socket.off('connect');
+            socket.off('connect', registerUser);
             socket.disconnect();
         };
     }, []);
@@ -2193,18 +2199,55 @@ const HomeScreen = ({ navigation }) => {
 
     useEffect(() => {
         if (!rideId) return;
-        socket.emit('joinRideRoom', { rideId, userType, userId });
-        socket.emit('getRideStatusFromServer', { rideId });
+        let accepted = false;
         const handleRideStatusUpdate = updateData => {
             setRideStatus(updateData.status);
-            if (updateData.status.status === 'accepted') {
+            if (updateData.status.status === 'accepted' && !accepted) {
+                accepted = true;
                 setDriverInfo(updateData.status);
                 getDriverDetails(updateData.status.driver_id);
             }
         };
+        // Socket events missed while disconnected are never replayed, so ask the API for the current ride
+        const syncRideStatus = async () => {
+            if (accepted) return;
+            const res = await postData('user/pending/ride', { user_id: user.id });
+            if (res?.success && res.ride?.id == rideId) {
+                handleRideStatusUpdate({ status: res.ride });
+            }
+        };
+        // Rooms are lost on every reconnect, so rejoin and catch up each time the socket connects
+        const joinRideRoom = () => {
+            socket.emit('joinRideRoom', { rideId, userType, userId });
+            syncRideStatus();
+        };
+        if (socket.connected) {
+            joinRideRoom();
+        } else {
+            socket.connect();
+        }
+        socket.on('connect', joinRideRoom);
         socket.on('rideStatusUpdate', handleRideStatusUpdate);
+        const appStateSub = AppState.addEventListener('change', nextState => {
+            if (nextState !== 'active') return;
+            if (!socket.connected) socket.connect();
+            syncRideStatus();
+        });
+        // Fallback poll for the search window, in case the socket is dead but not yet detected
+        let polls = 0;
+        const syncInterval = setInterval(() => {
+            polls += 1;
+            if (accepted || polls > 18) {
+                clearInterval(syncInterval);
+                return;
+            }
+            syncRideStatus();
+        }, 5000);
         return () => {
+            socket.off('connect', joinRideRoom);
             socket.off('rideStatusUpdate', handleRideStatusUpdate);
+            appStateSub.remove();
+            clearInterval(syncInterval);
         };
     }, [rideId]);
 

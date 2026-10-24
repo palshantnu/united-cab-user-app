@@ -160,10 +160,18 @@ const RiderTrackingScreen = ({ route, navigation }) => {
             }
         };
 
+        // Rooms are lost on every reconnect, so rejoin each time the socket connects
+        const rejoinRideRoom = () => {
+            socket.emit('joinRideRoom', { rideId, userType: 1, userId: user.id });
+            socket.emit('joinRide', ride_id);
+        };
+        if (!socket.connected) socket.connect();
+        socket.on('connect', rejoinRideRoom);
         socket.on('rideStatusUpdate', handleRideStatusUpdate);
         socket.on('driverLiveLocation', handleDriverLiveLocation);
 
         return () => {
+            socket.off('connect', rejoinRideRoom);
             socket.off('rideStatusUpdate', handleRideStatusUpdate);
             socket.off('driverLiveLocation', handleDriverLiveLocation);
             socket.emit('leaveRideRoom', { ride_id: rideId });
