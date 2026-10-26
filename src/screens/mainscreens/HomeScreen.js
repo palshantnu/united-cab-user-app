@@ -2003,11 +2003,8 @@ const HomeScreen = ({ navigation }) => {
         console.log('Booking Type:', selectedDateTime);
         ConfirmsheetRef.current.close();
         setTimeout(() => {
-            if (bookingType === 'scheduled') {
-                setShowScheduleModal(true);
-            } else {
-                sendRideRequest(RIDETYPE?.value);
-            }
+            // Scheduled time is picked before vehicle selection, so fare already matches that time's plan
+            sendRideRequest(RIDETYPE?.value, selectedDateTime);
         }, 300);
     };
     
@@ -2032,7 +2029,10 @@ const HomeScreen = ({ navigation }) => {
             setIsAdvanceBooking(false);
             CustomToast.show('Ride scheduled for ' + formatDateTime(finalDate));
         }
-        sendRideRequest(RIDETYPE?.value, finalDate);
+        // Show vehicle plans (day/night/holiday) valid at the scheduled time
+        setTimeout(() => {
+            serviceSheetRef.current?.open();
+        }, 300);
     };
 
     const openLocationSearch = (field) => {
@@ -2546,6 +2546,8 @@ const HomeScreen = ({ navigation }) => {
                                 ToastAndroid.show('Please select drop location', ToastAndroid.SHORT);
                                 setActiveField('drop');
                                 sheetRef.current?.open();
+                            } else if (bookingType === 'scheduled') {
+                                setShowScheduleModal(true);
                             } else {
                                 serviceSheetRef.current?.open();
                             }
@@ -2585,6 +2587,7 @@ const HomeScreen = ({ navigation }) => {
                 pickup={pickup}
                 drop={drop}
                 stops={stops}
+                scheduledAt={bookingType === 'scheduled' ? selectedDateTime : null}
             />
 
             <ScheduleModal

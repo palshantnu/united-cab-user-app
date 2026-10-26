@@ -8,13 +8,18 @@ import { useDispatch } from 'react-redux';
 import { getRideRoute } from '../utils/getDistance';
 import { IMAGE_BASE_URL } from '../../API/api';
 
-const RideOptionsSheet = ({ pickup, drop, stops = [], sheetRef, onSelect }) => {
+const RideOptionsSheet = ({ pickup, drop, stops = [], sheetRef, onSelect, scheduledAt = null }) => {
     const [vehicleTypes, setVehicleTypes] = useState([]);
     const [distance, setDistance] = useState(null);
     const { t } = useTranslation();
     const dispatch = useDispatch();
     const getVehicalType = async () => {
-        const res = await getData('vehicle-types');
+        // For scheduled rides fetch the plans (day/night/holiday) valid at the scheduled time
+        const url = scheduledAt
+            ? `vehicle-types?scheduled_at=${encodeURIComponent(scheduledAt.toISOString())}`
+            : 'vehicle-types';
+        const res = await getData(url);
+        if (!res?.vehicle_types) return;
 
         const formattedData = res.vehicle_types.map(item => ({
             label: item.label || item.type_name,
@@ -63,13 +68,15 @@ const RideOptionsSheet = ({ pickup, drop, stops = [], sheetRef, onSelect }) => {
 
 
     useEffect(() => {
+        setVehicleTypes([]);
         getVehicalType();
-    }, [])
+    }, [scheduledAt?.getTime()])
     return (
         <RBSheet
             ref={sheetRef}
             height={500}
             openDuration={250}
+            onOpen={getVehicalType}
             customStyles={{
                 container: {
                     borderTopLeftRadius: 20,
