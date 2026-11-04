@@ -1531,6 +1531,7 @@ import ConfirmRideSheet from '../../component/bottomsheet/ConfirmRideSheet';
 import axios from 'axios';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import ClockTimePicker from '../../component/ClockTimePicker';
 
 const { width, height } = Dimensions.get('window');
 const MAX_STOPS = 5;
@@ -1540,7 +1541,7 @@ const ScheduleModal = ({ visible, onClose, selectedDateTime, onConfirm, formatDa
     const [tempDate, setTempDate] = useState(selectedDateTime);
     const [showPicker, setShowPicker] = useState(false);
     const [error, setError] = useState('');
-    const [pickerMode, setPickerMode] = useState('date');
+    const [showClock, setShowClock] = useState(false);
     const [tempSelectedDate, setTempSelectedDate] = useState(selectedDateTime);
 
     React.useEffect(() => {
@@ -1563,54 +1564,19 @@ const ScheduleModal = ({ visible, onClose, selectedDateTime, onConfirm, formatDa
         return null;
     };
 
+    // Date comes from the native picker, time from the custom clock (same UI on Android and iOS)
     const openAndroidPicker = () => {
         const minDate = new Date();
         minDate.setMinutes(minDate.getMinutes() + 15);
-        
-        setPickerMode('date');
-        
+
         DateTimePickerAndroid.open({
             value: tempSelectedDate,
             mode: 'date',
-            is24Hour: true,
             minimumDate: minDate,
             onChange: (event, selectedDate) => {
-                if (event.type === 'dismissed') return;
-                
-                if (selectedDate) {
-                    setTempSelectedDate(selectedDate);
-                    setPickerMode('time');
-                    
-                    setTimeout(() => {
-                        DateTimePickerAndroid.open({
-                            value: selectedDate,
-                            mode: 'time',
-                            is24Hour: true,
-                            onChange: (timeEvent, selectedTime) => {
-                                if (timeEvent.type === 'dismissed') {
-                                    setPickerMode('date');
-                                    return;
-                                }
-                                
-                                if (selectedTime) {
-                                    const finalDateTime = new Date(selectedDate);
-                                    finalDateTime.setHours(selectedTime.getHours());
-                                    finalDateTime.setMinutes(selectedTime.getMinutes());
-                                    
-                                    const errorMsg = validateDateTime(finalDateTime);
-                                    if (errorMsg) {
-                                        CustomToast.show(errorMsg);
-                                        setPickerMode('date');
-                                        return;
-                                    }
-                                    
-                                    onConfirm(finalDateTime);
-                                }
-                                setPickerMode('date');
-                            },
-                        });
-                    }, 100);
-                }
+                if (event.type === 'dismissed' || !selectedDate) return;
+                setTempSelectedDate(selectedDate);
+                setShowClock(true);
             },
         });
     };
@@ -1618,19 +1584,24 @@ const ScheduleModal = ({ visible, onClose, selectedDateTime, onConfirm, formatDa
     const onIOSPickerChange = (event, selectedDate) => {
         if (selectedDate) {
             setTempDate(selectedDate);
-            const errorMsg = validateDateTime(selectedDate);
-            setError(errorMsg || '');
         }
     };
 
     const confirmIOSDate = () => {
-        const errorMsg = validateDateTime(tempDate);
+        setTempSelectedDate(tempDate);
+        setShowPicker(false);
+        setShowClock(true);
+    };
+
+    const onClockConfirm = (finalDateTime) => {
+        const errorMsg = validateDateTime(finalDateTime);
         if (errorMsg) {
             CustomToast.show(errorMsg);
             return;
         }
-        onConfirm(tempDate);
-        setShowPicker(false);
+        setError('');
+        setShowClock(false);
+        onConfirm(finalDateTime);
     };
 
     const handleConfirm = () => {
@@ -1703,11 +1674,11 @@ const ScheduleModal = ({ visible, onClose, selectedDateTime, onConfirm, formatDa
                             </View>
                             <View style={{ backgroundColor: '#fff' }}>
                                 <DateTimePicker
-                                    neutralButton={{ label: 'Clear', textColor: 'black' }}
-                                    textColor="black"
                                     value={tempDate}
-                                    mode="datetime"
-                                    display="spinner"
+                                    mode="date"
+                                    display="inline"
+                                    themeVariant="light"
+                                    accentColor="#4A7C59"
                                     onChange={onIOSPickerChange}
                                     minimumDate={new Date(Date.now() + 15 * 60 * 1000)}
                                 />
@@ -1729,6 +1700,12 @@ const ScheduleModal = ({ visible, onClose, selectedDateTime, onConfirm, formatDa
                         </TouchableOpacity>
                     </View>
                 </View>
+                <ClockTimePicker
+                    visible={showClock}
+                    value={tempSelectedDate}
+                    onCancel={() => setShowClock(false)}
+                    onConfirm={onClockConfirm}
+                />
             </View>
         </Modal>
     );
