@@ -1550,14 +1550,14 @@ const ScheduleModal = ({ visible, onClose, selectedDateTime, onConfirm, formatDa
 
     const validateDateTime = (date) => {
         const now = new Date();
-        const minDateTime = new Date(now.getTime() + 60 * 60 * 1000);
+        const minDateTime = new Date(now.getTime() + 15 * 60 * 1000);
 
         if (date < now) {
             return 'Please select a future date and time';
         }
 
         if (date < minDateTime) {
-            return 'Ride must be scheduled at least 1 hour in advance';
+            return 'Ride must be scheduled at least 15 minutes in advance';
         }
 
         return null;
@@ -1565,7 +1565,7 @@ const ScheduleModal = ({ visible, onClose, selectedDateTime, onConfirm, formatDa
 
     const openAndroidPicker = () => {
         const minDate = new Date();
-        minDate.setHours(minDate.getHours() + 1);
+        minDate.setMinutes(minDate.getMinutes() + 15);
         
         setPickerMode('date');
         
@@ -1644,7 +1644,7 @@ const ScheduleModal = ({ visible, onClose, selectedDateTime, onConfirm, formatDa
 
     const formatDateForDisplay = (date) => {
         const now = new Date();
-        const minDateTime = new Date(now.getTime() + 60 * 60 * 1000);
+        const minDateTime = new Date(now.getTime() + 15 * 60 * 1000);
 
         if (date < minDateTime) {
             const defaultDate = minDateTime;
@@ -1672,7 +1672,7 @@ const ScheduleModal = ({ visible, onClose, selectedDateTime, onConfirm, formatDa
                 <View style={scheduleModalStyles.modalContent}>
                     <Text style={scheduleModalStyles.modalTitle}>Schedule Your Ride</Text>
                     <Text style={scheduleModalStyles.infoText}>
-                        Please select a date and time at least 1 hour from now
+                        Please select a date and time at least 15 minutes from now
                     </Text>
                     <TouchableOpacity
                         style={scheduleModalStyles.dateTimeButton}
@@ -1709,7 +1709,7 @@ const ScheduleModal = ({ visible, onClose, selectedDateTime, onConfirm, formatDa
                                     mode="datetime"
                                     display="spinner"
                                     onChange={onIOSPickerChange}
-                                    minimumDate={new Date()}
+                                    minimumDate={new Date(Date.now() + 15 * 60 * 1000)}
                                 />
                             </View>
                         </View>
@@ -2010,11 +2010,11 @@ const HomeScreen = ({ navigation }) => {
     
     const handleScheduleConfirm = (date) => {
         const now = new Date();
-        const minDateTime = new Date(now.getTime() + 60 * 60 * 1000);
+        const minDateTime = new Date(now.getTime() + 15 * 60 * 1000);
         const finalDate = date || selectedDateTime;
 
         if (finalDate < minDateTime) {
-            CustomToast.show('Ride must be scheduled at least 1 hour in advance');
+            CustomToast.show('Ride must be scheduled at least 15 minutes in advance');
             return;
         }
 
