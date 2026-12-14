@@ -1838,6 +1838,7 @@ const HomeScreen = ({ navigation }) => {
     const [showDriverPopup, setShowDriverPopup] = useState(false);
     const [driverInfo, setDriverInfo] = useState(null);
     const [RIDETYPE, setRIDETYPE] = useState('');
+    const [appliedCoupon, setAppliedCoupon] = useState(null);
     const [isAdvanceBooking, setIsAdvanceBooking] = useState(false);
     const [bookingType, setBookingType] = useState('instant');
     const [showDatePicker, setShowDatePicker] = useState(false);
@@ -1933,6 +1934,10 @@ const HomeScreen = ({ navigation }) => {
             distance_km: distance,
             booking_type: bookingType,
         };
+
+        if (appliedCoupon) {
+            body.coupon_code = appliedCoupon.coupon.code;
+        }
 
         if (bookingType === 'scheduled') {
             body.scheduled_at = scheduledDate.toISOString();
@@ -2556,6 +2561,8 @@ const HomeScreen = ({ navigation }) => {
                 vehicle={RIDETYPE}
                 onFareCalculated={handleFareCalculation}
                 onConfirm={handleConfirm}
+                userId={user?.id}
+                onCouponChange={setAppliedCoupon}
             />
 
             <RideOptionsSheet

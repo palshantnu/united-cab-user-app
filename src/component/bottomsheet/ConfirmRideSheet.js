@@ -5,11 +5,23 @@ import RBSheet from 'react-native-raw-bottom-sheet';
 import { Color } from '../../theme';
 import FontAwesome from 'react-native-vector-icons/FontAwesome'; // or use react-native-vector-icons
 import { getRideRoute } from '../utils/getDistance';
+import CouponModal from '../CouponModal';
 
-const ConfirmRideSheet = forwardRef(({ pickup, drop, stops = [], vehicle, onConfirm,onFareCalculated }, ref) => {
+const ConfirmRideSheet = forwardRef(({ pickup, drop, stops = [], vehicle, onConfirm,onFareCalculated, userId, onCouponChange }, ref) => {
 
 const [distance, setDistance] = React.useState(null);
 const [fare, setFare] = React.useState(null);
+const [coupon, setCoupon] = React.useState(null); // /coupons/apply response for the current fare
+const [showCoupons, setShowCoupons] = React.useState(false);
+
+    // A coupon is checked against one fare, so drop it whenever the fare changes
+    React.useEffect(() => {
+        setCoupon(null);
+    }, [fare]);
+
+    React.useEffect(() => {
+        if (onCouponChange) onCouponChange(coupon);
+    }, [coupon]);
 
     // const distance = getDistanceInMiles(
     //     pickup.latitude,
@@ -67,8 +79,9 @@ const [fare, setFare] = React.useState(null);
     return (
         <RBSheet
             ref={ref}
-            height={400 + stops.length * 34}
+            height={550 + stops.length * 34}
             openDuration={250}
+            onOpen={() => setCoupon(null)}
             customStyles={{
                 container: {
                     borderTopLeftRadius: 20,
@@ -119,9 +132,41 @@ const [fare, setFare] = React.useState(null);
 
 <View style={styles.fareRow}>
   <Text style={styles.fareLabel}>Estimated Fare</Text>
-  <Text style={styles.fareValue}>
+  <Text style={[styles.fareValue, coupon && styles.fareStruck]}>
     {fare ? `£${fare.toFixed(2)}` : '—'}
   </Text>
+</View>
+
+{coupon ? (
+  <>
+    <View style={styles.fareRow}>
+      <Text style={styles.discountLabel}>Coupon ({coupon.coupon.code})</Text>
+      <Text style={styles.discountValue}>−£{Number(coupon.discount).toFixed(2)}</Text>
+    </View>
+    <View style={styles.fareRow}>
+      <Text style={styles.fareLabel}>You Pay</Text>
+      <Text style={styles.fareValue}>£{Number(coupon.final_fare).toFixed(2)}</Text>
+    </View>
+  </>
+) : null}
+
+<View style={styles.couponRow}>
+  <FontAwesome name="tag" size={16} color={Color.apptheme} />
+  {coupon ? (
+    <>
+      <Text style={styles.couponText} numberOfLines={1}>{coupon.coupon.code} applied</Text>
+      <TouchableOpacity onPress={() => setCoupon(null)}>
+        <Text style={styles.couponAction}>Remove</Text>
+      </TouchableOpacity>
+    </>
+  ) : (
+    <>
+      <Text style={styles.couponText}>Have a coupon?</Text>
+      <TouchableOpacity onPress={() => setShowCoupons(true)} disabled={!fare}>
+        <Text style={[styles.couponAction, !fare && styles.buttonDisabled]}>Apply Coupon</Text>
+      </TouchableOpacity>
+    </>
+  )}
 </View>
 
                 <TouchableOpacity
@@ -132,6 +177,16 @@ const [fare, setFare] = React.useState(null);
                     <Text style={styles.buttonText}>Confirm & Book</Text>
                 </TouchableOpacity>
             </View>
+            <CouponModal
+                visible={showCoupons}
+                userId={userId}
+                fare={fare}
+                onClose={() => setShowCoupons(false)}
+                onApplied={(res) => {
+                    setCoupon(res);
+                    setShowCoupons(false);
+                }}
+            />
         </RBSheet>
     );
 });
@@ -186,6 +241,43 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: '700',
         color: '#111',
+    },
+    fareStruck: {
+        color: '#999',
+        textDecorationLine: 'line-through',
+    },
+    discountLabel: {
+        fontSize: 15,
+        color: '#1f8a3b',
+        fontWeight: '600',
+    },
+    discountValue: {
+        fontSize: 15,
+        color: '#1f8a3b',
+        fontWeight: '700',
+    },
+    couponRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderStyle: 'dashed',
+        borderColor: Color.apptheme,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginBottom: 14,
+    },
+    couponText: {
+        flex: 1,
+        marginLeft: 8,
+        fontSize: 14,
+        color: '#333',
+        fontWeight: '500',
+    },
+    couponAction: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: Color.apptheme,
     },
     button: {
         backgroundColor: Color.apptheme,
